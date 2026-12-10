@@ -7,7 +7,7 @@ import { useWorkspace } from '../services/WorkspaceContext'
 
 export function ResponsesPage() {
   const { session } = useOutletContext<{ session: Session }>()
-  const { workspace, service, refresh } = useWorkspace()
+  const { workspace, service } = useWorkspace()
   const [pending, setPending] = useState('')
   const [error, setError] = useState('')
   const entries = workspace.responses.filter((response) => response.donor === session.id).slice().reverse()
@@ -29,7 +29,7 @@ export function ResponsesPage() {
       </article>
     })}</Card> : <EmptyState title="No responses yet">Open the request board to find a request you can help with.</EmptyState>}
     {pending && <ConfirmationDialog title="Withdraw your response?" message="The requester will no longer see you as an active volunteer." action="Withdraw response" close={() => setPending('')} confirm={() => {
-      try { service.setResponse(session, pending, 'Withdrawn'); refresh(); setError('') }
+      try { service.setResponse(session, pending, 'Withdrawn'); setError('') }
       catch (failure) { setError((failure as Error).message) }
       setPending('')
     }} />}

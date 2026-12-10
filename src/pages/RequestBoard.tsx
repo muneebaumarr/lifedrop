@@ -7,11 +7,11 @@ import { useWorkspace } from '../services/WorkspaceContext'
 
 export function RequestBoard() {
   const { session } = useOutletContext<{ session: Session }>()
-  const { workspace, service, refresh } = useWorkspace()
+  const { workspace, service } = useWorkspace()
   const [error, setError] = useState('')
   return <RequestBoardView requests={workspace.requests} responses={workspace.responses} session={session}
     actionError={error} volunteer={(id) => {
-      try { service.setResponse(session, id, 'Volunteered'); refresh(); setError('') }
+      try { service.setResponse(session, id, 'Volunteered'); setError('') }
       catch (failure) { setError((failure as Error).message) }
     }} />
 }

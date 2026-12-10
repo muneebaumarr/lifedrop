@@ -1,13 +1,15 @@
 import { ClipboardList, LayoutDashboard, LogOut, Menu, Plus, UserRound, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
-import { previewSession } from '../../services/demo'
+import { useAuth } from '../../services/AuthContext'
+import { ErrorState } from '../ui/Controls'
 import type { Role } from '../../services/model'
-import { useWorkspace } from '../../services/WorkspaceContext'
 import { Brand } from './PublicLayout'
 
 export function Sidebar({ role, close }: { role: Role; close(): void }) {
-  const { service, refresh } = useWorkspace()
+  const { signOut } = useAuth()
+  const [logoutError, setLogoutError] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
   const navigate = useNavigate()
   const links = [
     { to: '/' + role + '/dashboard', label: 'Overview', icon: LayoutDashboard },
@@ -18,15 +20,18 @@ export function Sidebar({ role, close }: { role: Role; close(): void }) {
 
   return <nav className="sidebar-links" aria-label="Workspace navigation">
     {links.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} end onClick={close}><Icon size={19} aria-hidden="true" />{label}</NavLink>)}
-    <button type="button" onClick={() => { service.signOut(); refresh(); navigate('/login') }}><LogOut size={19} aria-hidden="true" />Logout</button>
+    <button type="button" disabled={signingOut} onClick={async () => {
+      setSigningOut(true)
+      setLogoutError(false)
+      try { await signOut(); close(); navigate('/login', { replace: true }) }
+      catch { setLogoutError(true); setSigningOut(false) }
+    }}><LogOut size={19} aria-hidden="true" />{signingOut ? 'Signing out…' : 'Logout'}</button>
+    {logoutError && <ErrorState>Could not sign out. Try again.</ErrorState>}
   </nav>
 }
 
-export function DashboardLayout({ role: forcedRole }: { role?: Role }) {
-  const { workspace } = useWorkspace()
-  const role = forcedRole ?? workspace.session?.role ?? 'donor'
-  const session = previewSession(role, workspace.session)
-  const name = workspace.profiles[session.id]?.name || 'Demo user'
+export function DashboardLayout() {
+  const { state } = useAuth()
   const [open, setOpen] = useState(false)
   const menuButton = useRef<HTMLButtonElement>(null)
   const sidebar = useRef<HTMLElement>(null)
@@ -37,6 +42,11 @@ export function DashboardLayout({ role: forcedRole }: { role?: Role }) {
   useEffect(() => {
     if (open) sidebar.current?.querySelector<HTMLAnchorElement>('nav a')?.focus()
   }, [open])
+
+  if (state.status !== 'signed-in') return null
+  const { session, profile } = state
+  const { role } = session
+  const name = profile.name
 
   return <div className="workspace">
     <a href="#main" className="skip-link">Skip to content</a>
@@ -61,8 +71,8 @@ export function DashboardLayout({ role: forcedRole }: { role?: Role }) {
         <div className="workspace-user"><span className="avatar" aria-hidden="true">{name.trim().slice(0, 1).toUpperCase()}</span><span>{name}</span></div>
       </header>
       <main id="main" tabIndex={-1} className="workspace-content">
-        <div className="demo-note">Frontend preview · Fictional data. Use sample details only.</div>
-        <Outlet context={{ session }} />
+        <div className="demo-note">Blood requests and volunteer responses will appear once the request service is connected.</div>
+        <Outlet key={session.id} context={{ session, profile }} />
       </main>
     </div>
   </div>

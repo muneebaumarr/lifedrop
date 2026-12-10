@@ -1,33 +1,38 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate, useOutletContext } from 'react-router'
 import { AvailabilityToggle, Button, Card, ErrorState, Input, Select } from '../components/ui/Controls'
-import { emptyProfile } from '../services/fixtures'
-import { bloodGroups, type BloodGroup, type Session } from '../services/model'
-import { useWorkspace } from '../services/WorkspaceContext'
+import { bloodGroups, type BloodGroup, type Profile, type Session } from '../services/model'
+import { useAuth } from '../services/AuthContext'
 
 export function ProfilePage({ onboarding = false }: { onboarding?: boolean }) {
-  const { session } = useOutletContext<{ session: Session }>()
-  const { workspace, service, refresh } = useWorkspace()
-  const profile = workspace.profiles[session.id] ?? emptyProfile
+  const { session, profile } = useOutletContext<{ session: Session; profile: Profile }>()
+  const { updateProfile } = useAuth()
+  const [busy, setBusy] = useState(false)
   const [available, setAvailable] = useState(profile.available)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState('')
   const navigate = useNavigate()
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
     const name = String(form.get('name')).trim()
     const city = String(form.get('city')).trim()
     if (!name || !city) { setError('Enter your full name and city.'); return }
-    service.updateProfile(session, {
-      name, city, available, group: (form.get('group') ?? '') as BloodGroup | '',
-      contact: String(form.get('contact') ?? '').trim(), shareContact: form.has('share'),
-    })
-    refresh()
+    setBusy(true)
     setError('')
-    if (onboarding) navigate('/donor/dashboard')
-    else setSaved(true)
+    try {
+      await updateProfile(session.role === 'donor' ? {
+        name, city, available, group: form.get('group') as BloodGroup,
+        contact: String(form.get('contact') ?? '').trim(), shareContact: form.has('share'),
+      } : { name, city })
+      if (onboarding) navigate('/donor/dashboard', { replace: true })
+      else setSaved(true)
+    } catch {
+      setError('Your profile could not be saved. Check your connection and try again.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   return <>
@@ -44,14 +49,13 @@ export function ProfilePage({ onboarding = false }: { onboarding?: boolean }) {
           <div className="privacy-box">
             <h2>Contact sharing</h2>
             <p className="my-2 text-sm">Opt in to display your contact details to the requester when you actively volunteer for their request.</p>
-            <Input label="Contact details (optional)" name="contact" defaultValue={profile.contact} maxLength={160} aria-describedby="preview-contact" />
-            <p id="preview-contact" className="my-2 text-sm">The preview saves details in this browser. Use fictional contact information.</p>
+            <Input label="Contact details (optional)" name="contact" defaultValue={profile.contact} maxLength={160} />
             <label className="checkbox-label"><input type="checkbox" name="share" defaultChecked={profile.shareContact} /> Share my contact details when I volunteer</label>
           </div>
         </>}
         {error && <ErrorState>{error}</ErrorState>}
         {saved && <p role="status" className="font-semibold text-forest">Profile saved.</p>}
-        <Button className="self-start" type="submit">{onboarding ? 'Save and continue' : 'Save profile'}</Button>
+        <Button className="self-start" type="submit" disabled={busy}>{busy ? 'Saving…' : onboarding ? 'Save and continue' : 'Save profile'}</Button>
       </form>
     </Card>
   </>

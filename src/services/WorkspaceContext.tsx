@@ -1,20 +1,17 @@
-import { createContext, useContext, useState, type ReactNode } from 'react'
-import { demoService } from './demo'
 import type { LifeDropService, Workspace } from './model'
 
-const WorkspaceContext = createContext<{ workspace: Workspace; refresh(): void; service: LifeDropService } | null>(null)
+const workspace: Workspace = { requests: [], responses: [], profiles: {}, session: null }
 
-export function WorkspaceProvider({ children }: { children: ReactNode }) {
-  const [workspace, setWorkspace] = useState(demoService.read)
-  return (
-    <WorkspaceContext.Provider value={{ workspace, service: demoService, refresh: () => setWorkspace(demoService.read()) }}>
-      {children}
-    </WorkspaceContext.Provider>
-  )
+function unavailable(): never {
+  throw new Error('Blood request and volunteer actions will become available when the request service is connected.')
+}
+
+const service: Pick<LifeDropService, 'createRequest' | 'setRequestStatus' | 'setResponse'> = {
+  createRequest: unavailable,
+  setRequestStatus: unavailable,
+  setResponse: unavailable,
 }
 
 export function useWorkspace() {
-  const context = useContext(WorkspaceContext)
-  if (!context) throw new Error('WorkspaceProvider is missing.')
-  return context
+  return { workspace, service }
 }

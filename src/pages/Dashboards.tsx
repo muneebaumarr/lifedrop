@@ -3,14 +3,15 @@ import { useState } from 'react'
 import { useOutletContext } from 'react-router'
 import { BloodGroupBadge, RequestCard } from '../components/requests/RequestCard'
 import { AvailabilityToggle, Button, ButtonLink, Card, ConfirmationDialog, EmptyState, ErrorState, Modal } from '../components/ui/Controls'
-import { emptyProfile } from '../services/fixtures'
-import { formatDate, type BloodRequest, type Session } from '../services/model'
+import { useAuth } from '../services/AuthContext'
+import { formatDate, type BloodRequest, type Profile, type Session } from '../services/model'
 import { useWorkspace } from '../services/WorkspaceContext'
 
 export function DonorDashboard() {
-  const { session } = useOutletContext<{ session: Session }>()
-  const { workspace, service, refresh } = useWorkspace()
-  const profile = workspace.profiles[session.id] ?? emptyProfile
+  const { session, profile } = useOutletContext<{ session: Session; profile: Profile }>()
+  const { workspace, service } = useWorkspace()
+  const { updateProfile } = useAuth()
+  const [availabilityError, setAvailabilityError] = useState('')
   const open = workspace.requests.filter((request) => request.status === 'Open')
   const recommended = open.filter((request) =>
     request.group === profile.group || request.city.toLowerCase() === profile.city.toLowerCase(),
@@ -28,11 +29,16 @@ export function DonorDashboard() {
       <section className="availability-card">
         <HandHeartIcon />
         <div><h2>Your availability</h2><p>Let requesters know when you’re open to volunteering.</p></div>
-        <AvailabilityToggle value={profile.available} onChange={(available) => { service.updateProfile(session, { ...profile, available }); refresh() }} />
+        <AvailabilityToggle value={profile.available} onChange={async (available) => {
+          setAvailabilityError('')
+          try { await updateProfile({ available }) }
+          catch { setAvailabilityError('Could not change your availability. Try again.') }
+        }} />
       </section>
       <Card className="profile-stat"><BloodGroupBadge group={profile.group} /><div><p>Blood group</p><h3>{profile.group || 'Add your group'}</h3></div></Card>
       <Card className="profile-stat"><span className="feature-icon"><MapPin size={23} aria-hidden="true" /></span><div><p>City</p><h3>{profile.city || 'Add your city'}</h3></div></Card>
     </div>
+    {availabilityError && <ErrorState>{availabilityError}</ErrorState>}
     <section className="dashboard-section">
       <div className="section-heading"><div><h2>{recommended.length ? 'Relevant blood requests' : 'Active blood requests'}</h2><p>Find requests by city and blood group. Hospitals confirm compatibility.</p></div><ButtonLink to="/requests" tone="secondary">View request board <ArrowRight size={17} /></ButtonLink></div>
       {error && <ErrorState>{error}</ErrorState>}
@@ -41,7 +47,7 @@ export function DonorDashboard() {
         const volunteered = active.some((response) => response.donor === session.id)
         return <RequestCard key={request.id} request={request} count={active.length}>
           <Button disabled={volunteered} onClick={() => {
-            try { service.setResponse(session, request.id, 'Volunteered'); refresh(); setError('') }
+            try { service.setResponse(session, request.id, 'Volunteered'); setError('') }
             catch (failure) { setError((failure as Error).message) }
           }}>{volunteered ? 'Volunteered' : 'I can help'}</Button>
         </RequestCard>
@@ -59,8 +65,8 @@ function HandHeartIcon() {
 }
 
 export function RequesterDashboard() {
-  const { session } = useOutletContext<{ session: Session }>()
-  const { workspace, service, refresh } = useWorkspace()
+  const { session, profile } = useOutletContext<{ session: Session; profile: Profile }>()
+  const { workspace, service } = useWorkspace()
   const [selected, setSelected] = useState('')
   const [pending, setPending] = useState<'Fulfilled' | 'Cancelled' | null>(null)
   const [error, setError] = useState('')
@@ -83,7 +89,7 @@ export function RequesterDashboard() {
 
   return <>
     <header className="page-heading heading-with-action">
-      <div><p className="eyebrow">Requester overview</p><h1>Welcome, {workspace.profiles[session.id]?.name.split(' ')[0] || 'friend'}.</h1><p>Manage requests and keep track of offers to help.</p></div>
+      <div><p className="eyebrow">Requester overview</p><h1>Welcome, {profile.name.split(' ')[0] || 'friend'}.</h1><p>Manage requests and keep track of offers to help.</p></div>
       <ButtonLink to="/requests/new"><Plus size={18} aria-hidden="true" />Create blood request</ButtonLink>
     </header>
     <div className="requester-summary">{stats.map(({ label, count, icon: Icon }) => <Card key={label} className="profile-stat">
@@ -118,7 +124,7 @@ export function RequesterDashboard() {
       </div>}
     </Modal>}
     {detail && pending && <ConfirmationDialog title={pending === 'Fulfilled' ? 'Mark this request fulfilled?' : 'Cancel this request?'} message="The request will be removed from the active board." action={pending === 'Fulfilled' ? 'Mark fulfilled' : 'Cancel request'} danger={pending === 'Cancelled'} close={() => setPending(null)} confirm={() => {
-      try { service.setRequestStatus(session, detail.id, pending); refresh(); setSelected('') }
+      try { service.setRequestStatus(session, detail.id, pending); setSelected('') }
       catch (failure) { setError((failure as Error).message) }
       setPending(null)
     }} />}

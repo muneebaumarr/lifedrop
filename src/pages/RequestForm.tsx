@@ -6,7 +6,7 @@ import { useWorkspace } from '../services/WorkspaceContext'
 
 export function RequestForm() {
   const { session } = useOutletContext<{ session: Session }>()
-  const { service, refresh } = useWorkspace()
+  const { service } = useWorkspace()
   const [error, setError] = useState('')
   const navigate = useNavigate()
 
@@ -25,7 +25,6 @@ export function RequestForm() {
         group: data.get('group') as BloodGroup, units: Number(data.get('units')), hospital, city,
         urgency: data.get('urgency') as Urgency, deadline: deadline.toISOString(), description: String(data.get('description')).trim(),
       })
-      refresh()
       navigate('/requester/dashboard')
     } catch (failure) {
       setError((failure as Error).message)
@@ -47,7 +46,7 @@ export function RequestForm() {
         <label className="field">Description (optional)<textarea className="control" name="description" rows={4} maxLength={300} aria-describedby="description-note" /></label>
         <p id="description-note" className="text-sm">Avoid patient names, diagnoses and other private information.</p>
         {error && <ErrorState>{error}</ErrorState>}
-        <div className="flex flex-wrap gap-3"><Button type="submit">Publish demo request</Button><ButtonLink to="/requester/dashboard" tone="secondary">Back to dashboard</ButtonLink></div>
+        <div className="flex flex-wrap gap-3"><Button type="submit">Publish request</Button><ButtonLink to="/requester/dashboard" tone="secondary">Back to dashboard</ButtonLink></div>
       </form>
     </Card>
   </>

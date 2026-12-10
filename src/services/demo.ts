@@ -23,7 +23,7 @@ export const demoService: LifeDropService = {
   read: () => workspace,
   signIn(role, email, name) {
     const id = email ? role + ':' + email.trim().toLowerCase() : demoIds[role]
-    const session = { role, id }
+    const session = { role, id, guest: true }
     const profile = workspace.profiles[id] ?? { ...emptyProfile, name: name || 'Demo user' }
     save({ ...workspace, session, profiles: { ...workspace.profiles, [id]: profile } })
     return session

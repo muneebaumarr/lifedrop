@@ -41,6 +41,7 @@ export interface Response {
 export interface Session {
   id: string
   role: Role
+  guest?: boolean
 }
 
 export interface Workspace {

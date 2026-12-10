@@ -1,7 +1,9 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session as SupabaseSession } from '@supabase/supabase-js'
 import { getSupabaseClient } from '../lib/supabase'
-import type { Profile, Session } from './model'
+import { demoService } from './demo'
+import { localDemo } from './demoMode'
+import type { Profile, Role, Session } from './model'
 
 type Account = { session: Session; profile: Profile }
 type AuthState =
@@ -13,6 +15,7 @@ type AuthState =
 type AuthContextValue = {
   state: AuthState
   retry(): void
+  continueAs(role: Role): Promise<void>
   signOut(): Promise<void>
   updateProfile(fields: Partial<Profile>): Promise<void>
 }
@@ -25,6 +28,27 @@ export function accountHome(session: Session) {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  return localDemo ? <DemoAuthProvider>{children}</DemoAuthProvider> : <HostedAuthProvider>{children}</HostedAuthProvider>
+}
+
+function DemoAuthProvider({ children }: { children: ReactNode }) {
+  const [workspace, setWorkspace] = useState(demoService.read)
+  const { session } = workspace
+  const state: AuthState = session ? { status: 'signed-in', session, profile: workspace.profiles[session.id] } : { status: 'signed-out' }
+  return <AuthContext.Provider value={{
+    state,
+    retry: () => setWorkspace(demoService.read()),
+    async continueAs(role) { demoService.signIn(role); setWorkspace(demoService.read()) },
+    async signOut() { demoService.signOut(); setWorkspace(demoService.read()) },
+    async updateProfile(fields) {
+      if (!session) throw new Error('Start a demo session first.')
+      demoService.updateProfile(session, { ...workspace.profiles[session.id], ...fields })
+      setWorkspace(demoService.read())
+    },
+  }}>{children}</AuthContext.Provider>
+}
+
+function HostedAuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<SupabaseSession | null | undefined>()
   const [account, setAccount] = useState<Account>()
   const [profileError, setProfileError] = useState<{ id: string; message: string }>()
@@ -85,7 +109,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return
         }
         setAccount({
-          session: { id: data.id, role: data.role },
+          session: { id: data.id, role: data.role, guest: session?.user.is_anonymous === true },
           profile: {
             name: data.full_name, city: data.city, group: data.blood_group ?? '',
             available: data.is_available, contact: data.contact_info ?? '', shareContact: data.share_contact,
@@ -96,7 +120,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     })()
     return () => controller.abort()
-  }, [userId, attempt])
+  }, [userId, session?.user.is_anonymous, attempt])
 
   async function signOut() {
     explicitLogout.current = true
@@ -138,6 +162,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return <AuthContext.Provider value={{
     state, signOut, updateProfile,
+    async continueAs(role) {
+      const { error } = await getSupabaseClient().auth.signInAnonymously({ options: {
+        data: { role, full_name: role === 'donor' ? 'Guest Donor' : 'Guest Requester' },
+      } })
+      if (error) throw new Error(error.code === 'anonymous_provider_disabled'
+        ? 'Hosted guest access is unavailable.' : 'Could not start a guest session. Try again.')
+    },
     retry: () => {
       if (startupError) { window.location.reload(); return }
       setProfileError(undefined)

@@ -1,5 +1,6 @@
-import { ArrowDown, ArrowRight, ClipboardList, HandHeart, HeartHandshake, ShieldCheck, UserRoundPlus } from 'lucide-react'
-import { ButtonLink } from '../components/ui/Controls'
+import { ArrowDown, ClipboardList, HandHeart, HeartHandshake, ShieldCheck, UserRoundPlus } from 'lucide-react'
+import { GuestButtons } from '../components/ui/GuestButtons'
+import { demoNotice, localDemo } from '../services/demoMode'
 
 const steps = [
   { icon: UserRoundPlus, title: 'Join the community', body: 'Create a donor or requester profile and tell us where you’re based.' },
@@ -14,10 +15,8 @@ export function LandingPage() {
         <p className="eyebrow"><HandHeart size={17} aria-hidden="true" /> A community built on kindness</p>
         <h1>Hope begins with a <em>single drop.</em></h1>
         <p className="hero-lead">Somewhere, someone is waiting for a helping hand. Your small act of kindness could make a difference.</p>
-        <div className="flex flex-wrap gap-3">
-          <ButtonLink to="/register?role=donor">I want to donate <ArrowRight size={18} aria-hidden="true" /></ButtonLink>
-          <ButtonLink to="/register?role=requester" tone="secondary">I need blood</ButtonLink>
-        </div>
+        {localDemo && <p className="demo-note mb-4">{demoNotice}</p>}
+        <div id="guest-access"><GuestButtons /></div>
         <a href="#how-it-works" className="hero-jump"><ArrowDown size={15} aria-hidden="true" /> See how it works</a>
       </div>
       <figure className="hero-photo">
@@ -53,7 +52,7 @@ export function LandingPage() {
       <div className="final-cta">
         <HandHeart size={38} aria-hidden="true" />
         <h2>You can be someone’s reason to hope.</h2>
-        <ButtonLink to="/register" tone="secondary">Join LifeDrop <ArrowRight size={18} aria-hidden="true" /></ButtonLink>
+        <a href="#guest-access" className="button button-secondary">Choose your role</a>
       </div>
     </section>
   </>

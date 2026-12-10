@@ -2,7 +2,9 @@ import { ClipboardList, LayoutDashboard, LogOut, Menu, Plus, UserRound, X } from
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../../services/AuthContext'
-import { ErrorState } from '../ui/Controls'
+import { Button, ErrorState, LoadingState } from '../ui/Controls'
+import { demoNotice, localDemo } from '../../services/demoMode'
+import { useWorkspace } from '../../services/WorkspaceContext'
 import type { Role } from '../../services/model'
 import { Brand } from './PublicLayout'
 
@@ -23,7 +25,7 @@ export function Sidebar({ role, close }: { role: Role; close(): void }) {
     <button type="button" disabled={signingOut} onClick={async () => {
       setSigningOut(true)
       setLogoutError(false)
-      try { await signOut(); close(); navigate('/login', { replace: true }) }
+      try { await signOut(); close(); navigate('/', { replace: true }) }
       catch { setLogoutError(true); setSigningOut(false) }
     }}><LogOut size={19} aria-hidden="true" />{signingOut ? 'Signing out…' : 'Logout'}</button>
     {logoutError && <ErrorState>Could not sign out. Try again.</ErrorState>}
@@ -32,6 +34,7 @@ export function Sidebar({ role, close }: { role: Role; close(): void }) {
 
 export function DashboardLayout() {
   const { state } = useAuth()
+  const { loading, error, liveError, refresh } = useWorkspace()
   const [open, setOpen] = useState(false)
   const menuButton = useRef<HTMLButtonElement>(null)
   const sidebar = useRef<HTMLElement>(null)
@@ -71,8 +74,14 @@ export function DashboardLayout() {
         <div className="workspace-user"><span className="avatar" aria-hidden="true">{name.trim().slice(0, 1).toUpperCase()}</span><span>{name}</span></div>
       </header>
       <main id="main" tabIndex={-1} className="workspace-content">
-        <div className="demo-note">Blood requests and volunteer responses will appear once the request service is connected.</div>
-        <Outlet key={session.id} context={{ session, profile }} />
+        {localDemo && <div className="demo-note">{demoNotice}</div>}
+        {liveError && <div className="demo-note" role="status">
+          Live updates are reconnecting. <Button tone="secondary" onClick={refresh}>Refresh data</Button>
+        </div>}
+        {loading ? <LoadingState>Loading blood requests…</LoadingState> : <>
+          {error && <div className="my-4 space-y-2"><ErrorState>{error}</ErrorState><Button tone="secondary" onClick={refresh}>Retry</Button></div>}
+          <Outlet key={session.id} context={{ session, profile }} />
+        </>}
       </main>
     </div>
   </div>

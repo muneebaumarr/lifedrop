@@ -8,9 +8,10 @@ export function RequestForm() {
   const { session } = useOutletContext<{ session: Session }>()
   const { service } = useWorkspace()
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
   const navigate = useNavigate()
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
     const hospital = String(data.get('hospital')).trim()
@@ -20,14 +21,18 @@ export function RequestForm() {
       setError('Enter a hospital and city, and choose a deadline in the future.')
       return
     }
+    setBusy(true)
+    setError('')
     try {
-      service.createRequest(session, {
+      await service.createRequest(session, {
         group: data.get('group') as BloodGroup, units: Number(data.get('units')), hospital, city,
         urgency: data.get('urgency') as Urgency, deadline: deadline.toISOString(), description: String(data.get('description')).trim(),
       })
       navigate('/requester/dashboard')
     } catch (failure) {
       setError((failure as Error).message)
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -46,7 +51,7 @@ export function RequestForm() {
         <label className="field">Description (optional)<textarea className="control" name="description" rows={4} maxLength={300} aria-describedby="description-note" /></label>
         <p id="description-note" className="text-sm">Avoid patient names, diagnoses and other private information.</p>
         {error && <ErrorState>{error}</ErrorState>}
-        <div className="flex flex-wrap gap-3"><Button type="submit">Publish request</Button><ButtonLink to="/requester/dashboard" tone="secondary">Back to dashboard</ButtonLink></div>
+        <div className="flex flex-wrap gap-3"><Button type="submit" disabled={busy}>{busy ? 'Publishing…' : 'Publish request'}</Button><ButtonLink to="/requester/dashboard" tone="secondary">Back to dashboard</ButtonLink></div>
       </form>
     </Card>
   </>

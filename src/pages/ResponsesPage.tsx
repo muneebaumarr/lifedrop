@@ -10,6 +10,7 @@ export function ResponsesPage() {
   const { workspace, service } = useWorkspace()
   const [pending, setPending] = useState('')
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
   const entries = workspace.responses.filter((response) => response.donor === session.id).slice().reverse()
 
   return <>
@@ -28,10 +29,12 @@ export function ResponsesPage() {
         {response.status === 'Volunteered' && <Button tone="secondary" onClick={() => setPending(request.id)}>Withdraw response</Button>}
       </article>
     })}</Card> : <EmptyState title="No responses yet">Open the request board to find a request you can help with.</EmptyState>}
-    {pending && <ConfirmationDialog title="Withdraw your response?" message="The requester will no longer see you as an active volunteer." action="Withdraw response" close={() => setPending('')} confirm={() => {
-      try { service.setResponse(session, pending, 'Withdrawn'); setError('') }
+    {pending && <ConfirmationDialog title="Withdraw your response?" message="The requester will no longer see you as an active volunteer." action="Withdraw response" close={() => setPending('')} confirm={async () => {
+      if (busy) return
+      setBusy(true)
+      try { await service.setResponse(session, pending, 'Withdrawn'); setError('') }
       catch (failure) { setError((failure as Error).message) }
-      setPending('')
+      finally { setBusy(false); setPending('') }
     }} />}
   </>
 }

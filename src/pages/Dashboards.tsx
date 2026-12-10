@@ -1,17 +1,19 @@
 import { ArrowRight, CheckCircle2, ClipboardList, Droplet, HeartHandshake, MapPin, Plus } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router'
 import { BloodGroupBadge, RequestCard } from '../components/requests/RequestCard'
-import { AvailabilityToggle, Button, ButtonLink, Card, ConfirmationDialog, EmptyState, ErrorState, Modal } from '../components/ui/Controls'
+import { AvailabilityToggle, Button, ButtonLink, Card, ConfirmationDialog, EmptyState, ErrorState, LoadingState, Modal } from '../components/ui/Controls'
 import { useAuth } from '../services/AuthContext'
 import { formatDate, type BloodRequest, type Profile, type Session } from '../services/model'
 import { useWorkspace } from '../services/WorkspaceContext'
+import type { Volunteer } from '../services/requests'
 
 export function DonorDashboard() {
   const { session, profile } = useOutletContext<{ session: Session; profile: Profile }>()
   const { workspace, service } = useWorkspace()
   const { updateProfile } = useAuth()
   const [availabilityError, setAvailabilityError] = useState('')
+  const [sending, setSending] = useState('')
   const open = workspace.requests.filter((request) => request.status === 'Open')
   const recommended = open.filter((request) =>
     request.group === profile.group || request.city.toLowerCase() === profile.city.toLowerCase(),
@@ -45,11 +47,13 @@ export function DonorDashboard() {
       {open.length ? <div className="request-grid">{(recommended.length ? recommended : open).slice(0, 3).map((request) => {
         const active = workspace.responses.filter((response) => response.requestId === request.id && response.status === 'Volunteered')
         const volunteered = active.some((response) => response.donor === session.id)
-        return <RequestCard key={request.id} request={request} count={active.length}>
-          <Button disabled={volunteered} onClick={() => {
-            try { service.setResponse(session, request.id, 'Volunteered'); setError('') }
+        return <RequestCard key={request.id} request={request} count={workspace.counts[request.id] ?? 0}>
+          <Button disabled={volunteered || !!sending} onClick={async () => {
+            setSending(request.id)
+            try { await service.setResponse(session, request.id, 'Volunteered'); setError('') }
             catch (failure) { setError((failure as Error).message) }
-          }}>{volunteered ? 'Volunteered' : 'I can help'}</Button>
+            finally { setSending('') }
+          }}>{volunteered ? 'Volunteered' : sending === request.id ? 'Sending…' : 'I can help'}</Button>
         </RequestCard>
       })}</div> : <EmptyState title="No open requests yet" />}
     </section>
@@ -64,10 +68,34 @@ function HandHeartIcon() {
   return <HeartHandshake size={30} className="shrink-0" aria-hidden="true" />
 }
 
+function VolunteerDetails({ requestId }: { requestId: string }) {
+  const { revision, service: { loadVolunteers } } = useWorkspace()
+  const [result, setResult] = useState<{ revision: number; volunteers: Volunteer[] } | null>(null)
+  const [failedRevision, setFailedRevision] = useState<number>()
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void loadVolunteers(requestId, controller.signal).then((volunteers) => {
+      if (!controller.signal.aborted) setResult({ revision, volunteers })
+    }).catch(() => {
+      if (!controller.signal.aborted) setFailedRevision(revision)
+    })
+    return () => controller.abort()
+  }, [requestId, revision, loadVolunteers])
+
+  if (failedRevision === revision) return <ErrorState>Could not load volunteer details. Close the request and try again.</ErrorState>
+  if (result?.revision !== revision) return <LoadingState>Loading volunteer details…</LoadingState>
+  if (!result.volunteers.length) return <p>No active volunteer responses.</p>
+  return result.volunteers.map((volunteer) => <p key={volunteer.donor_id} className="break-words">
+    {volunteer.full_name}{volunteer.contact_info ? ' · ' + volunteer.contact_info : ''}
+  </p>)
+}
+
 export function RequesterDashboard() {
   const { session, profile } = useOutletContext<{ session: Session; profile: Profile }>()
   const { workspace, service } = useWorkspace()
   const [selected, setSelected] = useState('')
+  const [saving, setSaving] = useState(false)
   const [pending, setPending] = useState<'Fulfilled' | 'Cancelled' | null>(null)
   const [error, setError] = useState('')
   const own = workspace.requests.filter((request) => request.owner === session.id)
@@ -98,11 +126,10 @@ export function RequesterDashboard() {
     <section className="dashboard-section"><h2>Active requests</h2>{active.length ? cards(active) : <EmptyState title="No active requests">Create a request to start coordinating with volunteers.</EmptyState>}</section>
     <section className="dashboard-section"><h2>Incoming donor responses</h2>
       {incoming.length ? <Card>{incoming.map((response) => {
-        const donor = workspace.profiles[response.donor]
         const request = own.find((item) => item.id === response.requestId)
         return <div className="list-row" key={response.requestId + response.donor}>
-          <div><strong>{donor?.name || 'Volunteer'}</strong><p>{request?.hospital} · {formatDate(response.created)}</p></div>
-          <span className="badge">Volunteered</span>
+          <div><strong>Volunteer offer</strong><p>{request?.hospital} · {formatDate(response.created)}</p></div>
+          <Button tone="secondary" onClick={() => { setSelected(response.requestId); setError('') }}>View volunteer details</Button>
         </div>
       })}</Card> : <EmptyState title="No volunteer responses yet" />}
     </section>
@@ -113,20 +140,19 @@ export function RequesterDashboard() {
       <p className="mt-2">Needed by {formatDate(detail.deadline)}</p>
       {detail.description && <p className="mt-2 break-words">{detail.description}</p>}
       <h3 className="mt-5">Volunteer responses</h3>
-      {incoming.some((response) => response.requestId === detail.id) ? incoming.filter((response) => response.requestId === detail.id).map((response) => {
-        const donor = workspace.profiles[response.donor]
-        return <p key={response.donor}>{donor?.name || 'Volunteer'}{donor?.shareContact && donor.contact ? ' · ' + donor.contact : ''}</p>
-      }) : <p>No active volunteer responses.</p>}
+      <VolunteerDetails key={detail.id} requestId={detail.id} />
       {error && <ErrorState>{error}</ErrorState>}
       {detail.status === 'Open' && <div className="mt-5 flex flex-wrap gap-3">
         <Button onClick={() => setPending('Fulfilled')}>Mark fulfilled</Button>
         <Button tone="secondary" onClick={() => setPending('Cancelled')}>Cancel request</Button>
       </div>}
     </Modal>}
-    {detail && pending && <ConfirmationDialog title={pending === 'Fulfilled' ? 'Mark this request fulfilled?' : 'Cancel this request?'} message="The request will be removed from the active board." action={pending === 'Fulfilled' ? 'Mark fulfilled' : 'Cancel request'} danger={pending === 'Cancelled'} close={() => setPending(null)} confirm={() => {
-      try { service.setRequestStatus(session, detail.id, pending); setSelected('') }
+    {detail && pending && <ConfirmationDialog title={pending === 'Fulfilled' ? 'Mark this request fulfilled?' : 'Cancel this request?'} message="The request will be removed from the active board." action={pending === 'Fulfilled' ? 'Mark fulfilled' : 'Cancel request'} danger={pending === 'Cancelled'} close={() => setPending(null)} confirm={async () => {
+      if (saving) return
+      setSaving(true)
+      try { await service.setRequestStatus(session, detail.id, pending); setSelected('') }
       catch (failure) { setError((failure as Error).message) }
-      setPending(null)
+      finally { setSaving(false); setPending(null) }
     }} />}
   </>
 }

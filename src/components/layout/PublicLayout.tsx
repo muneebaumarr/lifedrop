@@ -1,7 +1,6 @@
 import { Menu, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
-import { ButtonLink } from '../ui/Controls'
 
 export function Brand() {
   return <Link to="/" className="brand"><img src="/logo.svg" alt="" width="38" height="38" />LifeDrop</Link>
@@ -22,12 +21,12 @@ export function Navbar() {
     <nav className="page-shell nav-inner" aria-label="Main navigation">
       <Brand />
       <div className="nav-links"><PublicLinks close={close} /></div>
-      <div className="nav-actions"><Link to="/login">Sign in</Link><ButtonLink to="/register">Join LifeDrop</ButtonLink></div>
+      <div className="nav-actions"><Link className="button button-primary" to="/#guest-access">Choose your role</Link></div>
       <button type="button" className="icon-button mobile-menu" aria-label={open ? 'Close menu' : 'Open menu'} aria-controls="public-menu" aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? <X /> : <Menu />}
       </button>
       {open && <div id="public-menu" className="mobile-links" onKeyDown={(event) => { if (event.key === 'Escape') { close(); event.currentTarget.parentElement?.querySelector('button')?.focus() } }}>
-        <PublicLinks close={close} /><Link to="/login" onClick={close}>Sign in</Link><ButtonLink to="/register" onClick={close}>Join LifeDrop</ButtonLink>
+        <PublicLinks close={close} /><Link className="button button-primary" to="/#guest-access" onClick={close}>Choose your role</Link>
       </div>}
     </nav>
   </header>

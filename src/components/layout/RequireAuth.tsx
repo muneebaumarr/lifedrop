@@ -22,9 +22,9 @@ export function RequireAuth({ role }: { role?: Role }) {
   const location = useLocation()
   if (state.status === 'loading') return <LoadingState>Checking your session…</LoadingState>
   if (state.status === 'error') return <AuthUnavailable message={state.message} />
-  if (state.status === 'signed-out') return <Navigate to="/login" replace />
+  if (state.status === 'signed-out') return <Navigate to="/" replace />
   if (role && role !== state.session.role) return <Navigate to={accountHome(state.session)} replace />
-  if (state.session.role === 'donor' && (!state.profile.group || !state.profile.city) && location.pathname !== '/onboarding') {
+  if (!state.session.guest && state.session.role === 'donor' && (!state.profile.group || !state.profile.city) && location.pathname !== '/onboarding') {
     return <Navigate to="/onboarding" replace />
   }
   return <Outlet />

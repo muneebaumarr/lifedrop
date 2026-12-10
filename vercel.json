@@ -1,0 +1,4 @@
+{
+  "framework": "vite",
+  "rewrites": [{ "source": "/((?!assets/|fonts/|images/|logo\\.svg).*)", "destination": "/index.html" }]
+}

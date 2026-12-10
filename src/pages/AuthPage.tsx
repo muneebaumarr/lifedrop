@@ -1,6 +1,6 @@
 import { Eye, EyeOff, HandHeart, HeartPulse } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { Link, Navigate, useSearchParams } from 'react-router'
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router'
 import { AuthUnavailable } from '../components/layout/RequireAuth'
 import { Button, ErrorState, Input, LoadingState } from '../components/ui/Controls'
 import type { RegistrationProfile } from '../lib/database.types'
@@ -12,6 +12,8 @@ function authMessage(code?: string) {
   switch (code) {
     case 'invalid_credentials': return 'Email or password is incorrect.'
     case 'email_not_confirmed': return 'Confirm your email before signing in.'
+    case 'email_address_invalid': return 'Enter an email address that can receive a confirmation link.'
+    case 'email_address_not_authorized': return 'This project cannot send a confirmation email to that address.'
     case 'over_email_send_rate_limit':
     case 'over_request_rate_limit': return 'Too many attempts. Wait a moment before trying again.'
     case 'weak_password': return 'Choose a stronger password and try again.'
@@ -22,12 +24,17 @@ function authMessage(code?: string) {
 
 export function AuthPage({ register = false }: { register?: boolean }) {
   const [query] = useSearchParams()
+  const { hash } = useLocation()
   const [role, setRole] = useState<Role>(query.get('role') === 'requester' ? 'requester' : 'donor')
   const [visible, setVisible] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [confirmation, setConfirmation] = useState('')
   const { state } = useAuth()
+  const linkError = query.has('error') || new URLSearchParams(hash.slice(1)).has('error')
+  const notice = linkError
+    ? 'This confirmation link has expired or is invalid. Sign in or request a new email.'
+    : state.status === 'signed-out' ? state.notice : ''
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -77,7 +84,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
     <section className="auth-panel">
       <h1>{register ? 'Join LifeDrop' : 'Welcome back'}</h1>
       <p className="mt-3">{register ? 'Choose how you’d like to take part.' : 'Sign in to your LifeDrop workspace.'}</p>
-      {state.status === 'signed-out' && state.notice && <div className="mt-4"><ErrorState>{state.notice}</ErrorState></div>}
+      {notice && <div className="mt-4"><ErrorState>{notice}</ErrorState></div>}
       {confirmation && <p role="status" className="demo-note mt-4">{confirmation}</p>}
       <form className="form-stack mt-5" onSubmit={submit}>
         {register && <fieldset>

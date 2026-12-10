@@ -9,15 +9,18 @@ export function RequestBoard() {
   const { session } = useOutletContext<{ session: Session }>()
   const { workspace, service } = useWorkspace()
   const [error, setError] = useState('')
-  return <RequestBoardView requests={workspace.requests} responses={workspace.responses} session={session}
-    actionError={error} volunteer={(id) => {
-      try { service.setResponse(session, id, 'Volunteered'); setError('') }
+  const [busy, setBusy] = useState('')
+  return <RequestBoardView requests={workspace.requests} responses={workspace.responses} counts={workspace.counts} busy={busy} session={session}
+    actionError={error} volunteer={async (id) => {
+      setBusy(id)
+      try { await service.setResponse(session, id, 'Volunteered'); setError('') }
       catch (failure) { setError((failure as Error).message) }
+      finally { setBusy('') }
     }} />
 }
 
-export function RequestBoardView({ requests, responses, session, volunteer, loading, loadError, actionError }: {
-  requests: BloodRequest[]; responses: Response[]; session: Session; volunteer(id: string): void;
+export function RequestBoardView({ requests, responses, counts, busy, session, volunteer, loading, loadError, actionError }: {
+  requests: BloodRequest[]; responses: Response[]; counts: Record<string, number>; busy: string; session: Session; volunteer(id: string): void;
   loading?: boolean; loadError?: string; actionError?: string
 }) {
   const [search, setSearch] = useState('')
@@ -54,8 +57,8 @@ export function RequestBoardView({ requests, responses, session, volunteer, load
       {filtered.length ? <div className="request-grid">{filtered.map((request) => {
         const activeResponses = responses.filter((response) => response.requestId === request.id && response.status === 'Volunteered')
         const volunteered = activeResponses.some((response) => response.donor === session.id)
-        return <RequestCard key={request.id} request={request} count={activeResponses.length}>
-          {session.role === 'donor' ? <Button disabled={volunteered} onClick={() => volunteer(request.id)}>{volunteered ? 'Volunteered' : 'I can help'}</Button> :
+        return <RequestCard key={request.id} request={request} count={counts[request.id] ?? 0}>
+          {session.role === 'donor' ? <Button disabled={volunteered || !!busy} onClick={() => volunteer(request.id)}>{volunteered ? 'Volunteered' : busy === request.id ? 'Sending…' : 'I can help'}</Button> :
             <Link className="text-link text-sm" to="/requester/dashboard">My requests</Link>}
         </RequestCard>
       })}</div> : <EmptyState title="No matching requests">Try another search or change your filters.</EmptyState>}

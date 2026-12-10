@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("/fonts/plus-jakarta-sans.woff2") format("woff2");
+}
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --color-forest: #28654D;
+  --color-canvas: #F7FAF5;
+  --color-sage: #E2EDDF;
+  --color-heading: #173E30;
+  --color-muted: #537367;
+  --color-emergency: #B94B4B;
+  --color-emergency-soft: #FCE9E7;
+  --color-card: #FFFFFF;
+  --spacing: 0.25rem;
+}
+
+@layer base {
+  body {
+    @apply bg-canvas font-sans text-muted antialiased;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-4 outline-forest;
+  }
+}
+
+@utility page-shell {
+  @apply mx-auto w-full max-w-7xl px-5 sm:px-8;
+}

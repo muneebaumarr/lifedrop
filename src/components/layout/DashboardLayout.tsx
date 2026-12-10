@@ -1,0 +1,69 @@
+import { ClipboardList, LayoutDashboard, LogOut, Menu, Plus, UserRound, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
+import { previewSession } from '../../services/demo'
+import type { Role } from '../../services/model'
+import { useWorkspace } from '../../services/WorkspaceContext'
+import { Brand } from './PublicLayout'
+
+export function Sidebar({ role, close }: { role: Role; close(): void }) {
+  const { service, refresh } = useWorkspace()
+  const navigate = useNavigate()
+  const links = [
+    { to: '/' + role + '/dashboard', label: 'Overview', icon: LayoutDashboard },
+    { to: '/requests', label: 'Blood requests', icon: ClipboardList },
+    role === 'donor' ? { to: '/donor/responses', label: 'My responses', icon: ClipboardList } : { to: '/requests/new', label: 'Create request', icon: Plus },
+    { to: '/profile', label: 'My profile', icon: UserRound },
+  ]
+
+  return <nav className="sidebar-links" aria-label="Workspace navigation">
+    {links.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} end onClick={close}><Icon size={19} aria-hidden="true" />{label}</NavLink>)}
+    <button type="button" onClick={() => { service.signOut(); refresh(); navigate('/login') }}><LogOut size={19} aria-hidden="true" />Logout</button>
+  </nav>
+}
+
+export function DashboardLayout({ role: forcedRole }: { role?: Role }) {
+  const { workspace } = useWorkspace()
+  const role = forcedRole ?? workspace.session?.role ?? 'donor'
+  const session = previewSession(role, workspace.session)
+  const name = workspace.profiles[session.id]?.name || 'Demo user'
+  const [open, setOpen] = useState(false)
+  const menuButton = useRef<HTMLButtonElement>(null)
+  const sidebar = useRef<HTMLElement>(null)
+  const { pathname } = useLocation()
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [pathname])
+  useEffect(() => {
+    if (open) sidebar.current?.querySelector<HTMLAnchorElement>('nav a')?.focus()
+  }, [open])
+
+  return <div className="workspace">
+    <a href="#main" className="skip-link">Skip to content</a>
+    <aside id="workspace-sidebar" ref={sidebar} className={`workspace-sidebar ${open ? 'sidebar-open' : ''}`}
+      onKeyDown={(event) => {
+        if (open && event.key === 'Escape') {
+          setOpen(false)
+          menuButton.current?.focus()
+        }
+      }}>
+      <div className="sidebar-brand"><Brand /></div>
+      <Sidebar role={role} close={() => setOpen(false)} />
+    </aside>
+    <div className="min-w-0">
+      <header className="workspace-top">
+        <div className="flex flex-wrap items-center gap-3">
+          <button ref={menuButton} type="button" className="icon-button workspace-menu" onClick={() => setOpen(!open)} aria-controls="workspace-sidebar" aria-expanded={open} aria-label={open ? 'Close workspace menu' : 'Open workspace menu'}>
+            {open ? <X size={21} /> : <Menu size={21} />}
+          </button>
+          <span className="font-bold text-heading">{role === 'donor' ? 'Donor workspace' : 'Requester workspace'}</span>
+        </div>
+        <div className="workspace-user"><span className="avatar" aria-hidden="true">{name.trim().slice(0, 1).toUpperCase()}</span><span>{name}</span></div>
+      </header>
+      <main id="main" tabIndex={-1} className="workspace-content">
+        <div className="demo-note">Frontend preview · Fictional data. Use sample details only.</div>
+        <Outlet context={{ session }} />
+      </main>
+    </div>
+  </div>
+}
